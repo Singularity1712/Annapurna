@@ -98,4 +98,65 @@ public class WebRecipeParserUtilTest {
         );
         assertEquals("Dal Tadka Recipe", titleOnly.name);
     }
+
+    @Test
+    public void testMalformedJsonLdMissingOrNullFields() {
+        String missingBothHtml = "<html><head><script type=\"application/ld+json\">" +
+                "{ \"@context\": \"https://schema.org\", \"@type\": \"Recipe\", \"name\": \"Paneer Butter Masala\" }" +
+                "</script></head><body></body></html>";
+        WebRecipeParserUtil.ParsedWebRecipe missingBoth = WebRecipeParserUtil.parseHtml(missingBothHtml);
+        assertEquals("Paneer Butter Masala", missingBoth.name);
+        assertEquals("", missingBoth.ingredients);
+        assertEquals("", missingBoth.instructions);
+        assertFalse(missingBoth.hasRichDetails);
+
+        String missingIngredientsHtml = "<html><head><script type=\"application/ld+json\">" +
+                "{" +
+                "  \"@context\": \"https://schema.org\"," +
+                "  \"@graph\": [{" +
+                "    \"@type\": \"Recipe\"," +
+                "    \"name\": \"Dal Tadka\"," +
+                "    \"recipeIngredient\": null," +
+                "    \"recipeInstructions\": [\"Boil dal\", \"Add tadka\"]" +
+                "  }]" +
+                "}" +
+                "</script></head><body></body></html>";
+        WebRecipeParserUtil.ParsedWebRecipe missingIngredients = WebRecipeParserUtil.parseHtml(missingIngredientsHtml);
+        assertEquals("Dal Tadka", missingIngredients.name);
+        assertEquals("", missingIngredients.ingredients);
+        assertEquals("1. Boil dal\n2. Add tadka", missingIngredients.instructions);
+        assertTrue(missingIngredients.hasRichDetails);
+
+        String missingInstructionsHtml = "<html><head><script type=\"application/ld+json\">" +
+                "{" +
+                "  \"@context\": \"https://schema.org\"," +
+                "  \"@graph\": [{" +
+                "    \"@type\": \"Recipe\"," +
+                "    \"name\": \"Chana Masala\"," +
+                "    \"recipeIngredient\": [\"Chickpeas\", null, \"Tomatoes\"]," +
+                "    \"recipeInstructions\": null" +
+                "  }]" +
+                "}" +
+                "</script></head><body></body></html>";
+        WebRecipeParserUtil.ParsedWebRecipe missingInstructions = WebRecipeParserUtil.parseHtml(missingInstructionsHtml);
+        assertEquals("Chana Masala", missingInstructions.name);
+        assertEquals("Chickpeas\nTomatoes", missingInstructions.ingredients);
+        assertEquals("", missingInstructions.instructions);
+        assertTrue(missingInstructions.hasRichDetails);
+
+        String nullNestedStepFieldsHtml = "<html><head><script type=\"application/ld+json\">" +
+                "{" +
+                "  \"@context\": \"https://schema.org\"," +
+                "  \"@type\": \"Recipe\"," +
+                "  \"name\": \"Upma\"," +
+                "  \"recipeInstructions\": [" +
+                "    { \"@type\": \"HowToStep\", \"text\": null, \"name\": \"Roast rava\" }," +
+                "    { \"@type\": \"HowToSection\", \"itemListElement\": null, \"text\": \"Add water\" }" +
+                "  ]" +
+                "}" +
+                "</script></head><body></body></html>";
+        WebRecipeParserUtil.ParsedWebRecipe nullNestedStep = WebRecipeParserUtil.parseHtml(nullNestedStepFieldsHtml);
+        assertEquals("Upma", nullNestedStep.name);
+        assertEquals("1. Roast rava\n2. Add water", nullNestedStep.instructions);
+    }
 }
